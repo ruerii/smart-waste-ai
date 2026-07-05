@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reuseable global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'ramapurnama2011@gmail.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 2. User entity schema validation
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'role', 'email']) &&
+             data.keys().size() == 3 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.role is string && (data.role == 'User' || data.role == 'Admin') &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 100;
+    }
+
+    // 3. Detection entity schema validation
+    function isValidDetection(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.imageUrl is string && data.imageUrl.size() <= 5000000 &&
+             data.category is string && (data.category == 'Plastic' || data.category == 'Paper' || data.category == 'Organic' || data.category == 'Unknown') &&
+             data.categoryIndo is string && data.categoryIndo.size() <= 100 &&
+             data.scannedAt is string && data.scannedAt.size() <= 100 &&
+             data.confidence is number && data.confidence >= 0 && data.confidence <= 100 &&
+             data.classificationMethod is string && data.classificationMethod.size() <= 200 &&
+             data.explainSummary is string && data.explainSummary.size() <= 2000;
+    }
+
+    // --- COLLECTION RULES ---
+
+    // Users Collection Rule
+    match /users/{userId} {
+      allow get: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      
+      // Standard users cannot make themselves Admins during creation unless initialized as User
+      allow create: if isSignedIn() && isOwner(userId) && isValidUser(incoming()) && (incoming().role == 'User' || isAdmin());
+      
+      // Updates must validate schema and prevent standard user privilege escalation
+      allow update: if isSignedIn() && isOwner(userId) && isValidUser(incoming()) && 
+                    (incoming().role == existing().role || isAdmin());
+      
+      allow delete: if isAdmin();
+    }
+
+    // Detections Collection Rule
+    match /detections/{detectionId} {
+      // Allow get if owner or admin
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      
+      // Secure List Queries (The "Query Enforcer" - checking resource.data.userId to avoid blanket scans)
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      // Create validation
+      allow create: if isSignedIn() && isValidId(detectionId) && 
+                    isValidDetection(incoming()) && 
+                    incoming().userId == request.auth.uid &&
+                    incoming().createdAt == request.time;
+
+      // Update validation
+      allow update: if isSignedIn() && isValidId(detectionId) && 
+                    isValidDetection(incoming()) &&
+                    existing().userId == request.auth.uid &&
+                    incoming().userId == existing().userId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().updatedAt == request.time;
+
+      // Delete validation
+      allow delete: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+  }
+}

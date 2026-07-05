@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account profiling and administrative coordination parameters.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The researcher's full name"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["User", "Admin"],
+          "description": "Authorized role inside the application"
+        },
+        "email": {
+          "type": "string",
+          "description": "Login email address"
+        }
+      },
+      "required": ["name", "role", "email"]
+    },
+    "Detection": {
+      "title": "Detection Record",
+      "description": "Detailed multi-label waste inference details including explainable AI results.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the researcher who scanned the waste"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Base64 string or unsplash URL representing scanned object"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Plastic", "Paper", "Organic", "Unknown"],
+          "description": "Raw English category string"
+        },
+        "categoryIndo": {
+          "type": "string",
+          "description": "Translated Indonesian class label"
+        },
+        "scannedAt": {
+          "type": "string",
+          "description": "Human readable date string format"
+        },
+        "confidence": {
+          "type": "number",
+          "description": "Primary classification certainty score"
+        },
+        "classificationMethod": {
+          "type": "string",
+          "description": "YOLO, MobileNet, or Ensemble fusion indicator"
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounding box segments"
+        },
+        "heatmap": {
+          "type": "array",
+          "description": "Grad-CAM activation intensity vectors"
+        },
+        "features": {
+          "type": "array",
+          "description": "Optical characteristics pinpoint description list"
+        },
+        "recommendation": {
+          "type": "object",
+          "description": "Disposal, sanitation, and recycling guidelines advice"
+        },
+        "explainSummary": {
+          "type": "string",
+          "description": "Explainability narrative justification text"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-side integration tracking timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "imageUrl",
+        "category",
+        "categoryIndo",
+        "scannedAt",
+        "confidence",
+        "classificationMethod",
+        "explainSummary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles partitioned by user ID"
+    },
+    "/detections/{detectionId}": {
+      "schema": "Detection",
+      "description": "Shared group repository representing global waste scans"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Smart Waste AI",
+  "description": "Smart waste identification and object detection using Explainable Deep Learning (YOLO, MobileNet, EfficientDet, Grad-CAM).",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
